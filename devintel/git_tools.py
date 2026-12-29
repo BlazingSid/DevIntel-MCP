@@ -71,3 +71,47 @@ def get_commit_history(
         })
 
     return commits
+
+def run_git(repo_path: str, args: list[str]) -> str:
+    path = Path(repo_path)
+
+    if not path.is_dir():
+        raise ValueError("Invalid repository path")
+
+    result = subprocess.run(
+        ["git", *args],
+        cwd=path,
+        capture_output=True,
+        text=True,
+        timeout=10
+    )
+
+    if result.returncode != 0:
+        raise RuntimeError(result.stderr.strip())
+
+    return result.stdout.strip()
+
+
+def list_branches(repo_path: str) -> list[str]:
+    """List local branches in a Git repository."""
+
+    output = run_git(repo_path, [
+        "for-each-ref",
+        "--format=%(refname:short)",
+        "refs/heads/"
+    ])
+
+    return output.splitlines()
+
+
+def get_diff_summary(repo_path: str) -> dict[str, str]:
+    """Summarize staged and unstaged tracked file changes."""
+
+    return {
+        "unstaged": run_git(repo_path, [
+            "diff", "--stat"
+        ]),
+        "staged": run_git(repo_path, [
+            "diff", "--cached", "--stat"
+        ])
+    }
